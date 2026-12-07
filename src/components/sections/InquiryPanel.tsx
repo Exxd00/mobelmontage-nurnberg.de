@@ -2,8 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { businessInfo } from "@/lib/data";
 import { inquiryQuery, readInquiryIds, resolveInquiry, type DirectoryReference } from "@/lib/inquiry-context";
 
@@ -11,42 +10,36 @@ const QuickContactForm = dynamic(() => import("./QuickContactForm"), {
   loading: () => <p className="form-loading" role="status">Formular wird geladen …</p>,
 });
 
-const options = [["kuechenmontage","Küche montieren"],["moebelmontage","Möbel aufbauen"],["lieferungen","Möbel liefern lassen"],["andere","Etwas anderes"]];
-
 type Props = { projectTitles: Record<string, string> };
 
 function Entry({ query, projectTitles }: Props & { query: string }) {
   const ids = readInquiryIds(new URLSearchParams(query));
   const directoryQuery = inquiryQuery({ task: ids.task, city: ids.city });
   const [directory, setDirectory] = useState<DirectoryReference | null>(null);
-  const [choice, setChoice] = useState("");
+  const pendingDirectory = useRef<Promise<DirectoryReference> | null>(null);
   useEffect(() => {
     if (!directoryQuery) return;
     const controller = new AbortController();
     let active = true;
     const timeout = window.setTimeout(() => controller.abort(), 4500);
-    fetch("/api/anfrage-kontext?" + directoryQuery, { signal: controller.signal })
+    const lookup: Promise<DirectoryReference> = fetch("/api/anfrage-kontext?" + directoryQuery, { signal: controller.signal })
       .then(response => response.ok ? response.json() : {})
-      .then(result => { if (active) setDirectory(result); })
-      .catch(() => { if (active) setDirectory({}); })
+      .catch(() => ({}))
       .finally(() => window.clearTimeout(timeout));
+    pendingDirectory.current = lookup;
+    lookup.then(result => { if (active) setDirectory(result); });
     return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
   }, [directoryQuery]);
-  if (directoryQuery && !directory) return <p className="form-loading" role="status">Anfrage wird vorbereitet …</p>;
   const context = resolveInquiry(ids, projectTitles, directory ?? {});
-  const service = context.ids.service ?? choice;
-  if (service) return <QuickContactForm initialService={service} initialDetails={context.reference}
+  return <QuickContactForm initialService={context.ids.service} initialDetails={context.reference}
+    resolveInitialDetails={directoryQuery ? async () => {
+      const verified = directory ?? await pendingDirectory.current ?? {};
+      return resolveInquiry(ids, projectTitles, verified).reference;
+    } : undefined}
     contactLabels={{ task: context.ids.task ? directory?.task?.name : undefined,
       city: directory?.city?.unconfirmed ? undefined : directory?.city?.name,
       project: context.ids.project ? projectTitles[context.ids.project] : undefined }}
-    inquiryContext={{ ...context.ids, service }} businessInquiry={Boolean(context.ids.business)} embedded/>;
-  return <>
-    <h3>Ihr Vorhaben</h3>
-    {options.map(([value,label]) =>
-      <button key={value} type="button" onClick={() => setChoice(value)}>{label}<ArrowUpRight aria-hidden="true" size={18}/></button>
-    )}
-    <noscript><p>Per E-Mail erreichen Sie uns ebenfalls. Beschreiben Sie die gewünschten Arbeiten und die Möbel oder Packstücke. Nennen Sie Einsatzort, Zugang, Terminwunsch und eine Telefonnummer für Rückfragen.</p></noscript>
-  </>;
+    inquiryContext={context.ids} businessInquiry={Boolean(context.ids.business)} embedded/>;
 }
 
 function CurrentEntry({ projectTitles }: Props) {
@@ -56,7 +49,7 @@ function CurrentEntry({ projectTitles }: Props) {
 
 export default function InquiryPanel({ projectTitles }: Props) {
   return <section id="kontakt-form" className="studio-inquiry"><div className="studio-shell inquiry-grid">
-    <div><h2>Wofür brauchen Sie ein Angebot?</h2><p>Wählen Sie Ihre Leistung. Das Formular fragt nach dem Umfang, dem Einsatzort und Ihrem Terminwunsch. Mit diesen Angaben kann unser Team Ihren Auftrag direkt prüfen und den Preis für Sie kalkulieren.</p>
+    <div><h2>Kostenloses Angebot anfragen</h2><p>Ihr Name und eine Telefonnummer oder E-Mail-Adresse genügen. Wenn Sie schon wissen, was ansteht, helfen uns ein paar Angaben oder ein Foto bei der Preiskalkulation.</p>
       <a className="inquiry-phone" href={"tel:" + businessInfo.phone.replace(/\s/g,"")}>{businessInfo.phone}</a>
       <a className="inquiry-email" href={"mailto:" + businessInfo.email}>{businessInfo.email}</a></div>
     <div className="inquiry-entry">

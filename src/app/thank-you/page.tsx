@@ -143,13 +143,6 @@ function LoadingFallback() {
 export default function ThankYouPage() {
   return (
     <>
-      <head>
-        <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
-        <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
-        <meta name="googlebot-news" content="noindex, nofollow" />
-        <meta name="bingbot" content="noindex, nofollow" />
-      </head>
-
       <Header />
       <main id="main-content" className="min-h-[70vh] flex items-center justify-center py-12">
         <div className="container-max">

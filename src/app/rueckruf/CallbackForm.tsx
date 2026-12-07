@@ -70,7 +70,7 @@ export default function CallbackForm({ context, note }: { context: InquiryIds; n
   return <>
   <noscript>
     <style>{`[data-callback-form]{display:none!important}`}</style>
-    <div className={styles.form}><p>Für einen Rückruf nennen Sie uns bitte per E-Mail Ihren Namen, Ihre Telefonnummer und eine passende Zeit.</p>
+    <div className={styles.form}><p>Für einen Rückruf nennen Sie uns bitte per E-Mail Ihren Namen und Ihre Telefonnummer. Eine passende Zeit können Sie ergänzen.</p>
       <a href={`mailto:${businessInfo.email}`}>{businessInfo.email}</a>
       <a href={"tel:" + businessInfo.phone.replace(/\s/g, "")}>{businessInfo.phone}</a>
     </div>

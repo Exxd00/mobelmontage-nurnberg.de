@@ -50,10 +50,10 @@ export default function BusinessPage() {
         </div>
       </section>
       <section className={styles.planning}>
-        <h2>Was brauchen wir für Ihr Angebot?</h2>
+        <h2>Welche Angaben helfen beim Angebot?</h2>
         <div>
           <h3>Auftrag und Ansprechpartner</h3>
-          <p>Nennen Sie Ihren Betrieb, die Kontaktperson und den Einsatzort. Wenn die Räume während der Montage genutzt werden, beschreiben Sie die belegten Bereiche und die Zeiten, in denen wir Zugang haben. Bei mehreren Etagen ist ein Plan mit der Verteilung der Möbel hilfreich.</p>
+          <p>Für die erste Anfrage genügen Ihr Name und eine Telefonnummer oder E-Mail-Adresse. Wenn der Einsatzort schon feststeht, können Sie uns Ihren Betrieb, die Räume und passende Zugangszeiten nennen. Bei mehreren Etagen hilft ein Plan mit der Verteilung der Möbel.</p>
           <h3>Zufahrt und Termin</h3>
           <p>Wo kann das Fahrzeug halten? Ein Lastenaufzug, die Entfernung zwischen Ladezone und Stellplatz sowie feste Anmeldezeiten ändern die Planung. Auf einem Messegelände gehören auch Halle, Standnummer und das freigegebene Lieferfenster in die Anfrage.</p>
           <h3>Vom Plan zum Preis</h3>
