@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { buildOperatorEmail, legacyAttachmentUrl } from "@/lib/operator-email";
-import { isContactPhone, needsWorksitePostcode, validateQuoteScope } from "@/lib/quote-requirements";
+import { needsWorksitePostcode, validateInquiryContact, validateQuoteScope } from "@/lib/quote-requirements";
 import { sendSheetNotification } from "@/lib/sheet-notification";
 
 interface FileAttachment {
@@ -45,7 +45,8 @@ function getPriority(data: ContactFormData): string {
   if (urgency.toLowerCase().includes("normal")) {
     return "Normal";
   }
-  return data.serviceDetails.timeframe && data.serviceDetails.timeframe !== "Flexibel nach Vereinbarung" ? "Normal" : "Flexibel";
+  if (urgency.toLowerCase().includes("flexibel") || data.serviceDetails.timeframe === "Flexibel nach Vereinbarung") return "Flexibel";
+  return data.serviceDetails.timeframe ? "Normal" : "-";
 }
 
 // Send to Google Sheets - Only essential columns (no phone).
@@ -57,7 +58,7 @@ async function sendToGoogleSheets(data: ContactFormData): Promise<boolean> {
     name: data.name,
     email: data.email || "-",
     plz: data.plz || "-",
-    service: Object.hasOwn(SERVICE_NAMES, data.service) ? SERVICE_NAMES[data.service] : data.service,
+    service: SERVICE_NAMES[data.service] || "-",
     priority: getPriority(data),
     quelle: data.quelle || "Direct",
     gclid: data.gclid || "-",
@@ -157,7 +158,7 @@ async function sendEmail(data: ContactFormData, key: string, submittedAt?: Date)
     };
   }
 
-  const serviceName = (Object.hasOwn(SERVICE_NAMES, data.service) ? SERVICE_NAMES[data.service] : data.service);
+  const serviceName = SERVICE_NAMES[data.service] || "Allgemeine Anfrage";
   const priority = getPriority(data);
 
   // Get sanitized from email
@@ -227,18 +228,14 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => null);
 
-    if (!body || [body.service, body.name, body.phone].some(value => typeof value !== "string" || !value.trim())) {
-      return NextResponse.json(
-        { success: false, error: "Pflichtfelder fehlen (Dienstleistung, Name und Telefon sind erforderlich)." },
-        { status: 400 },
-      );
-    }
+    if (!body || typeof body !== "object" || Array.isArray(body))
+      return NextResponse.json({ success: false, error: "Bitte prüfen Sie Ihre Angaben." }, { status: 400 });
 
     const details: Record<string, string> = body.serviceDetails ?? {};
     const fileUrls = body.fileUrls || [];
     const attachments: FileAttachment[] = body.fileAttachments || [];
-    const optionalFields = [body.email, body.plz, body.message, body.quelle, body.seite, body.gclid];
-    if (optionalFields.some(value => value != null && typeof value !== "string")
+    const textFields = [body.service, body.name, body.phone, body.email, body.plz, body.message, body.quelle, body.seite, body.gclid];
+    if (textFields.some(value => value != null && typeof value !== "string")
       || typeof details !== "object" || Array.isArray(details)
       || (body.businessInquiry != null && typeof body.businessInquiry !== "boolean")
       || Object.values(details).some(value => typeof value !== "string")
@@ -246,6 +243,13 @@ export async function POST(request: NextRequest) {
       || !Array.isArray(attachments) || attachments.some(file => !file || typeof file.filename !== "string" || typeof file.content !== "string")) {
       return NextResponse.json({ success: false, error: "Bitte prüfen Sie die Angaben und Anhänge." }, { status: 400 });
     }
+
+    const name = body.name?.trim() || "";
+    const phone = body.phone?.trim() || "";
+    const email = body.email?.trim() || "";
+    const service = body.service?.trim() || "";
+    const contactIssue = validateInquiryContact({ name, phone, email }, service === "rueckruf");
+    if (contactIssue) return NextResponse.json({ success: false, field: contactIssue.field, error: contactIssue.message }, { status: 400 });
 
     // Cached versions of the form used small image data URLs when storage was unavailable.
     const links: string[] = [];
@@ -269,29 +273,26 @@ export async function POST(request: NextRequest) {
       if (!file.filename.trim() || !file.content || file.content.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(file.content)) {
         return NextResponse.json({ success: false, error: "Ein Anhang ist unvollständig. Bitte wählen Sie ihn erneut aus." }, { status: 400 });
       }
+      if (!isQuoteAttachment(file)) return NextResponse.json({ success: false, error: "Bitte wählen Sie ein Foto (JPG, PNG, GIF, WebP), ein PDF oder eine Word-Datei." }, { status: 400 });
       totalBytes += Buffer.byteLength(file.content, "base64");
     }
     if (totalBytes > maxAttachmentBytes) {
       return NextResponse.json({ success: false, error: "Alle Anhänge zusammen dürfen nach der Vorbereitung höchstens 3 MB groß sein." }, { status: 413 });
     }
-    if (!isContactPhone(body.phone)) return NextResponse.json({ success: false, field: "phone", error: "Bitte geben Sie eine erreichbare Telefonnummer mit Vorwahl an." }, { status: 400 });
-    const email = body.email?.trim() || "";
-    if (email && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) return NextResponse.json({ success: false, field: "email", error: "Bitte die E-Mail-Adresse prüfen." }, { status: 400 });
     const businessInquiry = body.businessInquiry === true;
-    const service = body.service.trim();
     const serviceDetails = Object.fromEntries(Object.entries(details).map(([key, value]) => [key, value.trim()]));
     let plz = body.plz?.trim() || "";
     if (service !== "rueckruf") {
-      const issue = validateQuoteScope({ service, plz, serviceDetails, fileCount: attachments.filter(isQuoteAttachment).length, businessInquiry });
+      const issue = validateQuoteScope({ service, plz, serviceDetails, businessInquiry });
       if (issue) return NextResponse.json({ success: false, field: issue.field, error: issue.message }, { status: 400 });
-      if (!needsWorksitePostcode(service)) plz = serviceDetails.deliveryAddress?.match(/\b\d{5}\b/)?.[0] || "";
+      if (!needsWorksitePostcode(service)) plz = serviceDetails.deliveryAddress?.match(/\b\d{5}\b/)?.[0] || plz;
     }
     const data: ContactFormData = {
       reference: "",
       service,
-      name: body.name.trim(),
+      name,
       email,
-      phone: body.phone.trim(),
+      phone,
       plz,
       message: body.message || "",
       fileUrls: links,

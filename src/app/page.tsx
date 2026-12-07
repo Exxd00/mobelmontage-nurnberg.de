@@ -24,7 +24,7 @@ const services = [
 
 const questions = [
   ["Was kostet die Möbelmontage in Nürnberg?", `In Nürnberg montieren wir ein einzelnes KALLAX-Regal ab ${singleItemPrices.kallax} und eine einzelne HEMNES-Kommode ab ${singleItemPrices.hemnes}. Für den konkreten Preis zählen Modell, Ausstattung, Zugang und Einsatzort. Küchenmontage beginnt bei ${startingPrices.kuechenmontage}, Möbellieferung bei ${startingPrices.lieferungen}.`],
-  ["Welche Angaben braucht das Montageteam?", "Für den Möbelaufbau helfen Modell, Stückzahl und Ausführung oder ein aussagekräftiges Foto bzw. ein Plan. Bei Küchen fragen wir nach Form, Schrankzahl, Anschlüssen und Arbeitsplatte. Für eine Lieferung brauchen wir die Packstücke, beide Adressen und die Tragewege. Ergänzen Sie den gewünschten Zeitraum, damit wir Aufwand und Termin gemeinsam prüfen können."],
+  ["Was brauche ich für eine Anfrage?", "Ihr Name und eine Telefonnummer oder E-Mail-Adresse genügen. Wenn Sie schon wissen, was ansteht, helfen uns Modell und Stückzahl, ein Küchenplan oder bei einer Lieferung die Abhol- und Zieladresse. Offene Fragen zum Auftrag klären wir mit Ihnen, bevor wir den Preis nennen."],
   ["Kann ich eine IKEA-Küche montieren lassen?", "Ja. Geben Sie das Küchensystem und den Plan an, etwa bei einer IKEA METOD Küche. Schreiben Sie dazu, welche Schränke, Geräte und Arbeitsplatten vorhanden sind und welche Arbeiten Sie benötigen."],
   ["Wo kann ich abgeschlossene Montagen sehen?", "Im Projektbereich finden Sie vier Messeküchen. Jedes Projekt zeigt den Montagezustand und das Ergebnis mit einer Beschreibung der sichtbaren Arbeitsschritte."],
 ];

@@ -128,7 +128,7 @@ function collectCards(data: Inquiry, dial: string | undefined, express: boolean)
   const callback = data.service === "rueckruf";
   const contact: Row[] = [{ label: "Name", value: data.name }];
   if (details.company && (data.businessInquiry || callback)) contact.push({ label: "Firma", value: details.company });
-  contact.push({ label: "Telefon", value: data.phone, href: dial });
+  if (data.phone) contact.push({ label: "Telefon", value: data.phone, href: dial });
   if (data.email) contact.push({ label: "E-Mail", value: data.email, href: "mailto:" + encodeURIComponent(data.email).replace("%40", "@") });
   if (data.plz && data.service !== "lieferungen" && data.service !== "umzuege") contact.push({ label: "Einsatz-PLZ", value: data.plz });
   const cards: Card[] = [{ title: "Kontaktdaten", tone: "contact", icon: "&#128100;", groups: [{ rows: contact }] }];
@@ -147,7 +147,7 @@ function collectCards(data: Inquiry, dial: string | undefined, express: boolean)
     const access = new Map<string, Row[]>();
     for (const field of getQuoteFields(data.service, details, data.businessInquiry)) {
       if (["company", "timeSlot", "timeframe", "requestedDate"].includes(field.key)) continue;
-      const value = details[field.key] || (field.key === "specification" && data.fileAttachments.length ? "Siehe E-Mail-Anhang." : "");
+      const value = details[field.key];
       if (!value) continue;
       const row = { label: fieldLabel(data.service, field.key, field.label), value };
       if (field.group === "Arbeitsumfang") job.push(row);
