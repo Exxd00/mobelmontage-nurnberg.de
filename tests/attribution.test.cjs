@@ -42,3 +42,38 @@ test("a new campaign replaces earlier click IDs, while internal navigation retai
   api.clearAttribution();
   assert.equal(values.size, 0);
 });
+
+test('recognized Google Ads markers without GCLID never reuse a prior click id', () => {
+  const values = new Map();
+  const location = new URL('https://example.test/service/kuechenmontage?gbraid=qa_braid');
+  let consent = false;
+  const browser = {
+    exports: {}, URL, URLSearchParams, document: { referrer: 'https://www.google.de/' }, window: { location },
+    localStorage: {
+      getItem: key => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, value),
+      removeItem: key => values.delete(key),
+    },
+    require: () => ({ hasAnalyticsConsent: () => consent }),
+  };
+  vm.runInNewContext(outputText, browser);
+  const api = browser.exports;
+  assert.equal(api.getTrackingData().source, 'Nicht erfasst');
+  assert.equal(values.size, 0);
+  consent = true;
+  assert.equal(api.getTrackingData().source, 'Google Ads');
+  assert.equal(api.getTrackingData().gclid, null);
+  assert.equal(JSON.stringify([...values]).includes('qa_braid'), false);
+  location.search = '?gclid=qa_earlier';
+  assert.equal(api.getTrackingData().gclid, 'qa_earlier');
+  location.pathname = '/leistungen';
+  location.search = '?gad_source=1&gad_campaignid=1234567';
+  assert.equal(api.getTrackingData().source, 'Google Ads');
+  assert.equal(api.getTrackingData().gclid, null);
+  location.pathname = '/rueckruf';
+  location.search = '';
+  assert.equal(api.getTrackingData().source, 'Google Ads');
+  assert.equal(api.getTrackingData().gclid, null);
+  location.search = '?gbraid=one&gbraid=two&utm_source=google&utm_medium=organic';
+  assert.equal(api.getTrackingData().source, 'Google Organic');
+});

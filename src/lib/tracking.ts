@@ -21,6 +21,23 @@ function getUrlParam(param: string): string | null {
   return (param === "gclid" ? /^[A-Za-z0-9_.-]+$/ : /^[\p{L}\p{N} _.-]+$/u).test(value) ? value : null;
 }
 
+// Consent-gated source classification only. Never persist or send braid values.
+function googleAdsMarker(): string {
+  if (typeof window === 'undefined') return '';
+  const params = new URLSearchParams(window.location.search);
+  function single(key: string, pattern: RegExp): string {
+    const values = params.getAll(key);
+    return values.length === 1 && values[0].length <= 256 && pattern.test(values[0]) ? values[0] : '';
+  }
+  const braidFormat = /^[A-Za-z0-9_.-]+$/;
+  const gbraid = single('gbraid', braidFormat);
+  const wbraid = single('wbraid', braidFormat);
+  const source = single('gad_source', /^[0-9]{1,5}$/);
+  const campaign = single('gad_campaignid', /^[0-9]{1,25}$/);
+  const adsPair = source && campaign ? [source, campaign] : [];
+  return gbraid || wbraid || adsPair.length ? JSON.stringify([gbraid, wbraid, ...adsPair]) : '';
+}
+
 // Store tracking data in localStorage
 function storeTrackingData(key: string, value: string): void {
   if (typeof window === 'undefined') return;
@@ -63,7 +80,7 @@ function detectSource(): string {
 
   // Check for GCLID (Google Ads)
   const gclid = getUrlParam('gclid');
-  if (gclid) return 'Google Ads';
+  if (gclid || googleAdsMarker()) return 'Google Ads';
 
   // Check for UTM source
   const utmSource = getUrlParam('utm_source');
@@ -109,8 +126,9 @@ export function initTracking(): void {
   const utmSource = getUrlParam('utm_source');
   const utmMedium = getUrlParam('utm_medium');
   const utmCampaign = getUrlParam('utm_campaign');
-  const explicit = Boolean(gclid || utmSource || utmMedium || utmCampaign);
-  const signature = explicit ? JSON.stringify([gclid, utmSource, utmMedium, utmCampaign]) : '';
+  const adsMarker = googleAdsMarker();
+  const explicit = Boolean(gclid || adsMarker || utmSource || utmMedium || utmCampaign);
+  const signature = explicit ? JSON.stringify([gclid, adsMarker, utmSource, utmMedium, utmCampaign]) : '';
   if (referrerProcessed && (!explicit || signature === previousCampaign)) {
     previousCampaign = signature;
     return;
